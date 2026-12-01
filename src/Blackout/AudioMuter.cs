@@ -44,20 +44,15 @@ public sealed class AudioMuter
                     this.State.SavedAudio[channel] = wasMuted;
             }
 
-            foreach (var channel in this.config.MuteChannels)
-                this.TrySet(channel, true);
-
             this.State.AudioMutedByUs = true;
             this.stateStore.Save();
+
+            foreach (var channel in this.State.SavedAudio.Keys)
+                this.TrySet(channel, true);
         }
         else
         {
-            foreach (var (channel, wasMuted) in this.State.SavedAudio)
-                this.TrySet(channel, wasMuted);
-
-            this.State.SavedAudio.Clear();
-            this.State.AudioMutedByUs = false;
-            this.stateStore.Save();
+            this.Restore();
         }
 
         this.muted = mute;
@@ -65,13 +60,20 @@ public sealed class AudioMuter
 
     public void Dispose()
     {
-        foreach (var channel in this.config.MuteChannels)
-            this.TrySet(channel, false);
+        if (this.muted)
+            this.Restore();
+
+        this.muted = false;
+    }
+
+    private void Restore()
+    {
+        foreach (var (channel, wasMuted) in this.State.SavedAudio)
+            this.TrySet(channel, wasMuted);
 
         this.State.SavedAudio.Clear();
         this.State.AudioMutedByUs = false;
         this.stateStore.Save();
-        this.muted = false;
     }
 
     private void RestoreAfterCrash()
@@ -79,14 +81,8 @@ public sealed class AudioMuter
         if (!this.State.AudioMutedByUs)
             return;
 
-        // The saved values can be wrong after a crash, so enable the channels that Blackout manages.
-        foreach (var channel in this.config.MuteChannels)
-            this.TrySet(channel, false);
-
-        this.State.SavedAudio.Clear();
-        this.State.AudioMutedByUs = false;
-        this.stateStore.Save();
-        this.log.Info("Blackout enabled the audio channels that a previous session muted.");
+        this.Restore();
+        this.log.Info("Blackout restored the audio channels that a previous session muted.");
     }
 
     private static SystemConfigOption Option(AudioChannel channel) => channel switch

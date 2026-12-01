@@ -7,5 +7,5 @@ internal static class Clock
 {
     public static long Now => Environment.TickCount64;
 
-    public static long IdleMs => unchecked((uint)Environment.TickCount - Win32.LastInputTick());
+    public static long IdleMs(uint lastInputTick) => unchecked((uint)Environment.TickCount - lastInputTick);
 }
