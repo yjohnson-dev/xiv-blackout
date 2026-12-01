@@ -7,7 +7,7 @@ internal sealed class Fade
 {
     public float Value { get; private set; }
 
-    public void Update(long deltaMs, int fadeMs, bool black)
+    public void Update(float deltaMs, int fadeMs, bool black)
     {
         if (!black)
         {
@@ -17,6 +17,6 @@ internal sealed class Fade
 
         this.Value = fadeMs <= 0
             ? 1f
-            : Math.Min(1f, this.Value + (deltaMs <= 0 ? 1f : (float)deltaMs / fadeMs));
+            : Math.Min(1f, this.Value + Math.Max(0f, deltaMs) / fadeMs);
     }
 }

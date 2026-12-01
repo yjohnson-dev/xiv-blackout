@@ -22,6 +22,7 @@ public sealed class WakeWatcher : IDisposable
 
         addonLifecycle.RegisterListener(AddonEvent.PostShow, DutyReadyAddon, this.OnDutyShow);
         addonLifecycle.RegisterListener(AddonEvent.PostHide, DutyReadyAddon, this.OnDutyHide);
+        addonLifecycle.RegisterListener(AddonEvent.PreFinalize, DutyReadyAddon, this.OnDutyHide);
         chat.ChatMessage += this.OnChatMessage;
     }
 
@@ -33,6 +34,7 @@ public sealed class WakeWatcher : IDisposable
     {
         this.addonLifecycle.UnregisterListener(AddonEvent.PostShow, DutyReadyAddon, this.OnDutyShow);
         this.addonLifecycle.UnregisterListener(AddonEvent.PostHide, DutyReadyAddon, this.OnDutyHide);
+        this.addonLifecycle.UnregisterListener(AddonEvent.PreFinalize, DutyReadyAddon, this.OnDutyHide);
         this.chat.ChatMessage -= this.OnChatMessage;
     }
 

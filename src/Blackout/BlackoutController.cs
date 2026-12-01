@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Dalamud.Game.ClientState.GamePad;
 using Dalamud.Plugin.Services;
+using Dalamud.Utility;
 
 namespace Blackout;
 
@@ -36,7 +37,7 @@ public sealed class BlackoutController
     private const float StickDeadzone = 25f;
     public const long PreviewMs = 5000;
 
-    private static readonly GamepadButtons[] Buttons = Enum.GetValues<GamepadButtons>();
+    private static readonly GamepadButtons AnyButton = AllButtons();
 
     private readonly Configuration config;
     private readonly ICondition condition;
@@ -48,7 +49,6 @@ public sealed class BlackoutController
     private readonly Fade fade = new();
     private readonly ManualBlackout manual = new();
 
-    private long lastUpdate = Clock.Now;
     private long lastGamepadInput = Clock.Now;
     private long? unfocusedSince;
     private long previewUntil;
@@ -86,28 +86,27 @@ public sealed class BlackoutController
 
     public void ToggleManual() => this.manual.Toggle();
 
-    public void Update()
+    public void Update(TimeSpan delta)
     {
         var now = Clock.Now;
-        var delta = now - this.lastUpdate;
-        this.lastUpdate = now;
+        var lastInputTick = Win32.LastInputTick();
 
         if (this.IsGamepadActive())
             this.lastGamepadInput = now;
 
-        var focused = Win32.IsGameFocused();
+        var focused = Util.ApplicationIsActivated();
         if (focused)
             this.unfocusedSince = null;
         else
             this.unfocusedSince ??= now;
 
-        this.manual.Update(now, Win32.LastInputTick(), this.lastGamepadInput);
+        this.manual.Update(now, lastInputTick, this.lastGamepadInput);
 
         if (now < this.previewUntil)
         {
             if (now < this.previewGraceUntil)
-                this.previewInputBaseline = Win32.LastInputTick();
-            else if (Win32.LastInputTick() != this.previewInputBaseline)
+                this.previewInputBaseline = lastInputTick;
+            else if (lastInputTick != this.previewInputBaseline)
                 this.previewUntil = 0;
         }
 
@@ -116,7 +115,7 @@ public sealed class BlackoutController
         s.Focused = focused;
         s.BackgroundForMs = this.unfocusedSince is { } since ? now - since : 0;
         var sinceGamepad = now - this.lastGamepadInput;
-        s.IdleMs = Math.Min(Clock.IdleMs, sinceGamepad);
+        s.IdleMs = Math.Min(Clock.IdleMs(lastInputTick), sinceGamepad);
         s.TurnedOffBy = null;
         s.UsingCustomTiming = false;
         s.BlackoutInMs = null;
@@ -133,7 +132,7 @@ public sealed class BlackoutController
             : this.manual.Active && this.config.Enabled ? BlackoutReason.Manual
             : autoReason;
 
-        this.fade.Update(delta, this.config.FadeMs, reason != BlackoutReason.None);
+        this.fade.Update((float)delta.TotalMilliseconds, this.config.FadeMs, reason != BlackoutReason.None);
 
         if (reason == BlackoutReason.None)
         {
@@ -229,14 +228,17 @@ public sealed class BlackoutController
         return false;
     }
 
-    private bool IsGamepadActive()
+    private static GamepadButtons AllButtons()
     {
-        foreach (var button in Buttons)
-        {
-            if (button != GamepadButtons.None && this.gamepad.Raw(button) != 0)
-                return true;
-        }
+        var mask = GamepadButtons.None;
+        foreach (var button in Enum.GetValues<GamepadButtons>())
+            mask |= button;
 
-        return this.gamepad.LeftStick.Length() > StickDeadzone || this.gamepad.RightStick.Length() > StickDeadzone;
+        return mask;
     }
+
+    private bool IsGamepadActive() =>
+        this.gamepad.Raw(AnyButton) != 0
+        || this.gamepad.LeftStick.Length() > StickDeadzone
+        || this.gamepad.RightStick.Length() > StickDeadzone;
 }

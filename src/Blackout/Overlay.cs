@@ -10,8 +10,17 @@ internal sealed class Overlay
     private const float ReminderFadeMs = 600f;
     private const float Margin = 40f;
 
+    private long placedCycle = -1;
+    private Vector2 placement;
+    private ReminderLine2Mode line2Mode;
+    private long line2Second = -1;
+    private string line2 = string.Empty;
+
     public void Draw(float alpha, Configuration config, BlackoutStatus status)
     {
+        if (alpha <= 0f)
+            return;
+
         var viewport = ImGui.GetMainViewport();
         var drawList = config.KeepPluginWindowsVisible
             ? ImGui.GetBackgroundDrawList()
@@ -51,7 +60,7 @@ internal sealed class Overlay
 
         var line1 = config.ReminderLine1 ?? string.Empty;
         var line2 = config.ReminderLine2Enabled
-            ? Strings.ReminderSecondLine(config.ReminderLine2Mode, status.BlackForMs)
+            ? this.SecondLine(config.ReminderLine2Mode, status.BlackForMs)
             : string.Empty;
 
         if (line1.Length == 0 && line2.Length == 0)
@@ -63,10 +72,15 @@ internal sealed class Overlay
         var block = new Vector2(Math.Max(size1.X, size2.X), size1.Y + spacing + size2.Y);
 
         // The text moves to a new position on each interval, so no pixel stays lit.
-        var random = new Random((int)cycle);
+        if (cycle != this.placedCycle)
+        {
+            var random = new Random((int)cycle);
+            this.placement = new Vector2((float)random.NextDouble(), (float)random.NextDouble());
+            this.placedCycle = cycle;
+        }
+
         var room = Vector2.Max(Vector2.Zero, viewport.Size - block - new Vector2(Margin * 2));
-        var origin = viewport.Pos + new Vector2(Margin)
-            + new Vector2((float)random.NextDouble() * room.X, (float)random.NextDouble() * room.Y);
+        var origin = viewport.Pos + new Vector2(Margin) + (this.placement * room);
 
         var color = Rgba(grey, fade);
         var y = 0f;
@@ -78,6 +92,19 @@ internal sealed class Overlay
 
         if (size2.Y > 0)
             drawList.AddText(origin + new Vector2((block.X - size2.X) / 2, y), color, line2);
+    }
+
+    private string SecondLine(ReminderLine2Mode mode, long blackForMs)
+    {
+        var second = blackForMs / 1000;
+        if (mode != this.line2Mode || second != this.line2Second)
+        {
+            this.line2 = Strings.ReminderSecondLine(mode, blackForMs);
+            this.line2Mode = mode;
+            this.line2Second = second;
+        }
+
+        return this.line2;
     }
 
     private static uint Rgba(int grey, float alpha)

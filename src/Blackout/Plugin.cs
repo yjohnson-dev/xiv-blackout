@@ -99,7 +99,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnUpdate(IFramework framework)
     {
-        this.Controller.Update();
+        this.Controller.Update(framework.UpdateDelta);
         var status = this.Controller.Status;
 
         if (status.Reason != this.lastReason)

@@ -15,7 +15,7 @@ public sealed class ServerInfoBar : IDisposable
     private readonly IDtrBar dtr;
     private readonly IPluginLog log;
     private IDtrBarEntry? entry;
-    private string? lastText;
+    private long lastSecond = -1;
     private bool unavailable;
 
     public ServerInfoBar(IDtrBar dtr, IPluginLog log)
@@ -34,6 +34,7 @@ public sealed class ServerInfoBar : IDisposable
             try
             {
                 this.entry = this.dtr.Get(Title);
+                this.entry.Tooltip = Strings.DtrTooltip;
             }
             catch (ArgumentException)
             {
@@ -53,17 +54,17 @@ public sealed class ServerInfoBar : IDisposable
 
         if (!show)
         {
-            this.lastText = null;
+            this.lastSecond = -1;
             return;
         }
 
-        var text = Strings.DtrText(nextBlackoutMs!.Value);
-        if (text == this.lastText)
+        var remaining = nextBlackoutMs!.Value;
+        var second = remaining / 1000;
+        if (second == this.lastSecond)
             return;
 
-        this.entry.Text = text;
-        this.entry.Tooltip = Strings.DtrTooltip;
-        this.lastText = text;
+        this.entry.Text = Strings.DtrText(remaining);
+        this.lastSecond = second;
     }
 
     public void Dispose() => this.entry?.Remove();
